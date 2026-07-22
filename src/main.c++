@@ -19,20 +19,22 @@ const unsigned long TIMEOUT_MS = 3000;
 Servo panServo;
 Servo tiltServo;
 unsigned long lastMsg = 0;
-bool attached = false;
+bool holding = false;
 String buf;
 
-void detachServos() {
-  panServo.detach();
-  tiltServo.detach();
-  attached = false;
+void releaseServos() {
+  panServo.release();
+  tiltServo.release();
+  holding = false;
 }
 
 void attachServo(Servo &servo, int pin) {
-  detachServos();
-  servo.setPeriodHertz(50);
-  servo.attach(pin, SERVO_MIN_US, SERVO_MAX_US);
-  attached = true;
+  releaseServos();
+  if (!servo.attached()) {
+    servo.setPeriodHertz(50);
+    servo.attach(pin, SERVO_MIN_US, SERVO_MAX_US);
+  }
+  holding = true;
 }
 
 bool isNumber(const String &s) {
@@ -49,8 +51,8 @@ void handleLine(String line) {
   if (line.length() == 0) return;
 
   if (line == "D") {
-    detachServos();
-    Serial.println("Servos detached");
+    releaseServos();
+    Serial.println("Servos released (signal held LOW)");
     return;
   }
 
@@ -73,7 +75,7 @@ void handleLine(String line) {
 
   Serial.print(axis == 'P' ? "Pan: " : "Tilt: ");
   Serial.print(angle);
-  Serial.println(" deg (other servo detached)");
+  Serial.println(" deg (other servo released)");
 }
 
 void setup() {
@@ -85,7 +87,7 @@ void setup() {
   ESP32PWM::allocateTimer(3);
 
   Serial.println("One-axis servo calibration (no servo moves at startup)");
-  Serial.println("Pan: P,angle  Tilt: T,angle  Detach: D");
+  Serial.println("Pan: P,angle  Tilt: T,angle  Release: D");
   Serial.println("Examples: P,90  P,0  P,180  T,90  T,0  T,180");
 }
 
@@ -100,7 +102,7 @@ void loop() {
     }
   }
 
-  if (attached && millis() - lastMsg > TIMEOUT_MS) {
-    detachServos();
+  if (holding && millis() - lastMsg > TIMEOUT_MS) {
+    releaseServos();
   }
 }
