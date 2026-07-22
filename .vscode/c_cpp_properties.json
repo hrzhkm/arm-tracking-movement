@@ -10,6 +10,7 @@
             "includePath": [
                 "/Users/hariz/Desktop/SAT/pest-tracking/include",
                 "/Users/hariz/Desktop/SAT/pest-tracking/src",
+                "/Users/hariz/Desktop/SAT/pest-tracking/.pio/libdeps/esp32doit-devkit-v1/ESP32Servo/src",
                 "/Users/hariz/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/newlib/platform_include",
                 "/Users/hariz/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include",
                 "/Users/hariz/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include/esp_additions/freertos",
@@ -246,6 +247,7 @@
                 "path": [
                     "/Users/hariz/Desktop/SAT/pest-tracking/include",
                     "/Users/hariz/Desktop/SAT/pest-tracking/src",
+                    "/Users/hariz/Desktop/SAT/pest-tracking/.pio/libdeps/esp32doit-devkit-v1/ESP32Servo/src",
                     "/Users/hariz/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/newlib/platform_include",
                     "/Users/hariz/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include",
                     "/Users/hariz/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include/esp_additions/freertos",
