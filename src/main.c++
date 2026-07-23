@@ -20,8 +20,7 @@ const float MAX_VELOCITY_DEG_S = 60.0f;
 const float MAX_ACCELERATION_DEG_S2 = 180.0f;
 const float POSITION_EPSILON_DEG = 0.01f;
 const float MAX_RELATIVE_STEP_DEG = 3.0f;
-const float TRACKING_FILTER_ALPHA = 0.25f;
-const float TRACKING_DEADBAND_DEG = 0.5f;
+const float MAX_TRACKING_LEAD_DEG = 1.0f;
 
 Servo panServo;
 Servo tiltServo;
@@ -36,7 +35,6 @@ struct AxisMotion {
   float position;
   float target;
   float velocity;
-  float filteredDelta;
   float minimum;
   float maximum;
 };
@@ -45,7 +43,6 @@ AxisMotion panMotion = {
   90.0f,
   90.0f,
   0.0f,
-  0.0f,
   PAN_MIN_DEG,
   PAN_MAX_DEG
 };
@@ -53,7 +50,6 @@ AxisMotion panMotion = {
 AxisMotion tiltMotion = {
   90.0f,
   90.0f,
-  0.0f,
   0.0f,
   TILT_MIN_DEG,
   TILT_MAX_DEG
@@ -89,10 +85,8 @@ void releaseServos() {
 
   panMotion.target = panMotion.position;
   panMotion.velocity = 0.0f;
-  panMotion.filteredDelta = 0.0f;
   tiltMotion.target = tiltMotion.position;
   tiltMotion.velocity = 0.0f;
-  tiltMotion.filteredDelta = 0.0f;
   holding = false;
 }
 
@@ -131,11 +125,6 @@ void setRelativeTarget(AxisMotion &axis, float delta) {
     -MAX_RELATIVE_STEP_DEG,
     MAX_RELATIVE_STEP_DEG
   );
-  axis.filteredDelta += TRACKING_FILTER_ALPHA
-    * (delta - axis.filteredDelta);
-  delta = fabsf(axis.filteredDelta) <= TRACKING_DEADBAND_DEG
-    ? 0.0f
-    : axis.filteredDelta;
 
   bool reversing = (
     delta > 0.0f && axis.velocity < 0.0f
@@ -145,10 +134,15 @@ void setRelativeTarget(AxisMotion &axis, float delta) {
 
   if (delta == 0.0f || reversing) {
     axis.velocity = 0.0f;
+    axis.target = axis.position;
   }
 
   axis.target = constrain(
-    axis.position + delta,
+    constrain(
+      axis.target + delta,
+      axis.position - MAX_TRACKING_LEAD_DEG,
+      axis.position + MAX_TRACKING_LEAD_DEG
+    ),
     axis.minimum,
     axis.maximum
   );
@@ -304,8 +298,6 @@ void handleLine(String line) {
     tiltValue = constrain(tiltValue, tiltMotion.minimum, tiltMotion.maximum);
     panMotion.target = panValue;
     tiltMotion.target = tiltValue;
-    panMotion.filteredDelta = 0.0f;
-    tiltMotion.filteredDelta = 0.0f;
   }
 
   if (!motionInitialized) {
