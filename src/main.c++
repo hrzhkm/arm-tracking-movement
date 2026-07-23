@@ -144,6 +144,22 @@ void updateAxis(AxisMotion &axis, float dt) {
   );
 
   float nextPosition = axis.position + axis.velocity * dt;
+  bool crossedTarget = (
+    distance >= 0.0f
+    && axis.velocity > 0.0f
+    && nextPosition >= axis.target
+  ) || (
+    distance <= 0.0f
+    && axis.velocity < 0.0f
+    && nextPosition <= axis.target
+  );
+
+  if (crossedTarget) {
+    axis.position = axis.target;
+    axis.velocity = 0.0f;
+    return;
+  }
+
   float constrainedPosition = constrain(
     nextPosition,
     axis.minimum,
@@ -156,6 +172,15 @@ void updateAxis(AxisMotion &axis, float dt) {
   } else {
     axis.position = nextPosition;
   }
+}
+
+bool isMotionActive() {
+  return (
+    fabsf(panMotion.target - panMotion.position) > POSITION_EPSILON_DEG
+    || fabsf(panMotion.velocity) > POSITION_EPSILON_DEG
+    || fabsf(tiltMotion.target - tiltMotion.position) > POSITION_EPSILON_DEG
+    || fabsf(tiltMotion.velocity) > POSITION_EPSILON_DEG
+  );
 }
 
 void updateMotion() {
@@ -277,7 +302,11 @@ void loop() {
 
   updateMotion();
 
-  if (holding && millis() - lastMsg > TIMEOUT_MS) {
+  if (
+    holding
+    && millis() - lastMsg > TIMEOUT_MS
+    && !isMotionActive()
+  ) {
     releaseServos();
   }
 }
