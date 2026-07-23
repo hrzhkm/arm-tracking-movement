@@ -19,6 +19,7 @@ const unsigned long MOTION_INTERVAL_MS = 20;
 const float MAX_VELOCITY_DEG_S = 60.0f;
 const float MAX_ACCELERATION_DEG_S2 = 180.0f;
 const float POSITION_EPSILON_DEG = 0.01f;
+const float MAX_RELATIVE_STEP_DEG = 3.0f;
 
 Servo panServo;
 Servo tiltServo;
@@ -115,6 +116,30 @@ bool parseAngle(const String &value, float &angle) {
   }
 
   return isfinite(angle);
+}
+
+void setRelativeTarget(AxisMotion &axis, float delta) {
+  delta = constrain(
+    delta,
+    -MAX_RELATIVE_STEP_DEG,
+    MAX_RELATIVE_STEP_DEG
+  );
+
+  bool reversing = (
+    delta > 0.0f && axis.velocity < 0.0f
+  ) || (
+    delta < 0.0f && axis.velocity > 0.0f
+  );
+
+  if (delta == 0.0f || reversing) {
+    axis.velocity = 0.0f;
+  }
+
+  axis.target = constrain(
+    axis.position + delta,
+    axis.minimum,
+    axis.maximum
+  );
 }
 
 void updateAxis(AxisMotion &axis, float dt) {
@@ -216,6 +241,14 @@ void handleLine(String line) {
     return;
   }
 
+  bool relative = line.length() > 2
+    && (line[0] == 'R' || line[0] == 'r')
+    && line[1] == ',';
+
+  if (relative) {
+    line = line.substring(2);
+  }
+
   int comma = line.indexOf(',');
 
   if (
@@ -234,27 +267,36 @@ void handleLine(String line) {
   panString.trim();
   tiltString.trim();
 
-  float panAngle;
-  float tiltAngle;
+  float panValue;
+  float tiltValue;
 
   if (
-    !parseAngle(panString, panAngle)
-    || !parseAngle(tiltString, tiltAngle)
+    !parseAngle(panString, panValue)
+    || !parseAngle(tiltString, tiltValue)
   ) {
     Serial.print("Invalid angles: ");
     Serial.println(line);
     return;
   }
 
-  panAngle = constrain(panAngle, panMotion.minimum, panMotion.maximum);
-  tiltAngle = constrain(tiltAngle, tiltMotion.minimum, tiltMotion.maximum);
+  if (relative && !motionInitialized) {
+    Serial.println("Relative command requires an absolute position first");
+    return;
+  }
 
-  panMotion.target = panAngle;
-  tiltMotion.target = tiltAngle;
+  if (relative) {
+    setRelativeTarget(panMotion, panValue);
+    setRelativeTarget(tiltMotion, tiltValue);
+  } else {
+    panValue = constrain(panValue, panMotion.minimum, panMotion.maximum);
+    tiltValue = constrain(tiltValue, tiltMotion.minimum, tiltMotion.maximum);
+    panMotion.target = panValue;
+    tiltMotion.target = tiltValue;
+  }
 
   if (!motionInitialized) {
-    panMotion.position = panAngle;
-    tiltMotion.position = tiltAngle;
+    panMotion.position = panValue;
+    tiltMotion.position = tiltValue;
     motionInitialized = true;
   }
 
@@ -266,10 +308,10 @@ void handleLine(String line) {
     lastMotionUpdate = lastMsg;
   }
 
-  Serial.print("Pan: ");
-  Serial.print(panAngle, 2);
-  Serial.print(" Tilt: ");
-  Serial.println(tiltAngle, 2);
+  Serial.print(relative ? "Relative pan: " : "Pan: ");
+  Serial.print(panValue, 2);
+  Serial.print(relative ? " Relative tilt: " : " Tilt: ");
+  Serial.println(tiltValue, 2);
 }
 
 void setup() {
@@ -279,7 +321,8 @@ void setup() {
   ESP32PWM::allocateTimer(1);
 
   Serial.println("Bird tracker ready");
-  Serial.println("Protocol: pan,tilt");
+  Serial.println("Absolute: pan,tilt");
+  Serial.println("Relative tracking: R,pan_delta,tilt_delta");
   Serial.println("Example: 90.00,90.00");
   Serial.println("Release: D");
 }
