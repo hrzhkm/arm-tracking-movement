@@ -14,9 +14,11 @@ const int TILT_MIN_DEG = 20;
 const int TILT_MAX_DEG = 120;
 
 const unsigned long TIMEOUT_MS = 3000;
+const unsigned long VELOCITY_TIMEOUT_MS = 120;
 const unsigned long MOTION_INTERVAL_MS = 20;
 
 const float MAX_VELOCITY_DEG_S = 60.0f;
+const float MAX_TRACKING_VELOCITY_DEG_S = 30.0f;
 const float MAX_ACCELERATION_DEG_S2 = 180.0f;
 const float POSITION_EPSILON_DEG = 0.01f;
 const float MAX_RELATIVE_STEP_DEG = 3.0f;
@@ -29,12 +31,14 @@ unsigned long lastMsg = 0;
 unsigned long lastMotionUpdate = 0;
 bool holding = false;
 bool motionInitialized = false;
+bool velocityMode = false;
 String buf;
 
 struct AxisMotion {
   float position;
   float target;
   float velocity;
+  float commandedVelocity;
   float minimum;
   float maximum;
 };
@@ -43,6 +47,7 @@ AxisMotion panMotion = {
   90.0f,
   90.0f,
   0.0f,
+  0.0f,
   PAN_MIN_DEG,
   PAN_MAX_DEG
 };
@@ -50,6 +55,7 @@ AxisMotion panMotion = {
 AxisMotion tiltMotion = {
   90.0f,
   90.0f,
+  0.0f,
   0.0f,
   TILT_MIN_DEG,
   TILT_MAX_DEG
@@ -85,8 +91,11 @@ void releaseServos() {
 
   panMotion.target = panMotion.position;
   panMotion.velocity = 0.0f;
+  panMotion.commandedVelocity = 0.0f;
   tiltMotion.target = tiltMotion.position;
   tiltMotion.velocity = 0.0f;
+  tiltMotion.commandedVelocity = 0.0f;
+  velocityMode = false;
   holding = false;
 }
 
@@ -148,6 +157,14 @@ void setRelativeTarget(AxisMotion &axis, float delta) {
   );
 }
 
+void setVelocityTarget(AxisMotion &axis, float velocity) {
+  axis.commandedVelocity = constrain(
+    velocity,
+    -MAX_TRACKING_VELOCITY_DEG_S,
+    MAX_TRACKING_VELOCITY_DEG_S
+  );
+}
+
 void updateAxis(AxisMotion &axis, float dt) {
   float distance = axis.target - axis.position;
 
@@ -205,7 +222,38 @@ void updateAxis(AxisMotion &axis, float dt) {
   }
 }
 
+void updateVelocityAxis(AxisMotion &axis, float dt) {
+  axis.velocity = moveToward(
+    axis.velocity,
+    axis.commandedVelocity,
+    MAX_ACCELERATION_DEG_S2 * dt
+  );
+
+  float nextPosition = axis.position + axis.velocity * dt;
+  float constrainedPosition = constrain(
+    nextPosition,
+    axis.minimum,
+    axis.maximum
+  );
+
+  axis.position = constrainedPosition;
+  axis.target = constrainedPosition;
+  if (constrainedPosition != nextPosition) {
+    axis.velocity = 0.0f;
+    axis.commandedVelocity = 0.0f;
+  }
+}
+
 bool isMotionActive() {
+  if (velocityMode) {
+    return (
+      fabsf(panMotion.commandedVelocity) > POSITION_EPSILON_DEG
+      || fabsf(panMotion.velocity) > POSITION_EPSILON_DEG
+      || fabsf(tiltMotion.commandedVelocity) > POSITION_EPSILON_DEG
+      || fabsf(tiltMotion.velocity) > POSITION_EPSILON_DEG
+    );
+  }
+
   return (
     fabsf(panMotion.target - panMotion.position) > POSITION_EPSILON_DEG
     || fabsf(panMotion.velocity) > POSITION_EPSILON_DEG
@@ -229,8 +277,13 @@ void updateMotion() {
   lastMotionUpdate = now;
   float dt = min(elapsed / 1000.0f, 0.1f);
 
-  updateAxis(panMotion, dt);
-  updateAxis(tiltMotion, dt);
+  if (velocityMode) {
+    updateVelocityAxis(panMotion, dt);
+    updateVelocityAxis(tiltMotion, dt);
+  } else {
+    updateAxis(panMotion, dt);
+    updateAxis(tiltMotion, dt);
+  }
   writeServoPositions();
 }
 
@@ -250,8 +303,11 @@ void handleLine(String line) {
   bool relative = line.length() > 2
     && (line[0] == 'R' || line[0] == 'r')
     && line[1] == ',';
+  bool velocity = line.length() > 2
+    && (line[0] == 'V' || line[0] == 'v')
+    && line[1] == ',';
 
-  if (relative) {
+  if (relative || velocity) {
     line = line.substring(2);
   }
 
@@ -285,15 +341,25 @@ void handleLine(String line) {
     return;
   }
 
-  if (relative && !motionInitialized) {
-    Serial.println("Relative command requires an absolute position first");
+  if ((relative || velocity) && !motionInitialized) {
+    Serial.println("Motion command requires an absolute position first");
     return;
   }
 
-  if (relative) {
+  if (velocity) {
+    velocityMode = true;
+    setVelocityTarget(panMotion, panValue);
+    setVelocityTarget(tiltMotion, tiltValue);
+  } else if (relative) {
+    velocityMode = false;
+    panMotion.commandedVelocity = 0.0f;
+    tiltMotion.commandedVelocity = 0.0f;
     setRelativeTarget(panMotion, panValue);
     setRelativeTarget(tiltMotion, tiltValue);
   } else {
+    velocityMode = false;
+    panMotion.commandedVelocity = 0.0f;
+    tiltMotion.commandedVelocity = 0.0f;
     panValue = constrain(panValue, panMotion.minimum, panMotion.maximum);
     tiltValue = constrain(tiltValue, tiltMotion.minimum, tiltMotion.maximum);
     panMotion.target = panValue;
@@ -314,9 +380,13 @@ void handleLine(String line) {
     lastMotionUpdate = lastMsg;
   }
 
-  Serial.print(relative ? "Relative pan: " : "Pan: ");
+  Serial.print(
+    velocity ? "Pan velocity: " : relative ? "Relative pan: " : "Pan: "
+  );
   Serial.print(panValue, 2);
-  Serial.print(relative ? " Relative tilt: " : " Tilt: ");
+  Serial.print(
+    velocity ? " Tilt velocity: " : relative ? " Relative tilt: " : " Tilt: "
+  );
   Serial.println(tiltValue, 2);
 }
 
@@ -328,6 +398,7 @@ void setup() {
 
   Serial.println("Bird tracker ready");
   Serial.println("Absolute: pan,tilt");
+  Serial.println("Velocity tracking: V,pan_deg_s,tilt_deg_s");
   Serial.println("Relative tracking: R,pan_delta,tilt_delta");
   Serial.println("Example: 90.00,90.00");
   Serial.println("Release: D");
@@ -347,6 +418,15 @@ void loop() {
     } else {
       buf = "";
     }
+  }
+
+  if (
+    holding
+    && velocityMode
+    && millis() - lastMsg > VELOCITY_TIMEOUT_MS
+  ) {
+    panMotion.commandedVelocity = 0.0f;
+    tiltMotion.commandedVelocity = 0.0f;
   }
 
   updateMotion();
