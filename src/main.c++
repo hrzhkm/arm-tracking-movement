@@ -10,8 +10,8 @@ const int SERVO_MAX_US = 2400;
 
 const int PAN_MIN_DEG  = 10;
 const int PAN_MAX_DEG  = 170;
-const int TILT_MIN_DEG = 20;
-const int TILT_MAX_DEG = 120;
+const int TILT_MIN_DEG = 35;
+const int TILT_MAX_DEG = 135;
 
 const unsigned long TIMEOUT_MS = 3000;
 const unsigned long VELOCITY_TIMEOUT_MS = 120;
