@@ -7,6 +7,7 @@ const int TILT_PIN = 15;
 
 const int SERVO_MIN_US = 500;
 const int SERVO_MAX_US = 2400;
+const int SERVO_FREQUENCY_HZ = 100;
 
 const int PAN_MIN_DEG  = 10;
 const int PAN_MAX_DEG  = 170;
@@ -15,7 +16,7 @@ const int TILT_MAX_DEG = 135;
 
 const unsigned long TIMEOUT_MS = 3000;
 const unsigned long VELOCITY_TIMEOUT_MS = 120;
-const unsigned long MOTION_INTERVAL_MS = 20;
+const unsigned long MOTION_INTERVAL_MS = 1000 / SERVO_FREQUENCY_HZ;
 
 const float MAX_VELOCITY_DEG_S = 60.0f;
 const float MAX_TRACKING_VELOCITY_DEG_S = 30.0f;
@@ -101,12 +102,12 @@ void releaseServos() {
 
 void attachServos() {
   if (!panServo.attached()) {
-    panServo.setPeriodHertz(50);
+    panServo.setPeriodHertz(SERVO_FREQUENCY_HZ);
     panServo.attach(PAN_PIN, SERVO_MIN_US, SERVO_MAX_US);
   }
 
   if (!tiltServo.attached()) {
-    tiltServo.setPeriodHertz(50);
+    tiltServo.setPeriodHertz(SERVO_FREQUENCY_HZ);
     tiltServo.attach(TILT_PIN, SERVO_MIN_US, SERVO_MAX_US);
   }
 

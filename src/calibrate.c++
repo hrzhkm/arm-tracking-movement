@@ -7,6 +7,7 @@ const int TILT_PIN = 15;
 
 const int SERVO_MIN_US = 500;
 const int SERVO_MAX_US = 2400;
+const int SERVO_FREQUENCY_HZ = 100;
 
 Servo panServo;
 Servo tiltServo;
@@ -54,7 +55,7 @@ void handleLine(String line) {
 
   releaseServos();
   if (!servo.attached()) {
-    servo.setPeriodHertz(50);
+    servo.setPeriodHertz(SERVO_FREQUENCY_HZ);
     servo.attach(
       isPan ? PAN_PIN : TILT_PIN,
       SERVO_MIN_US,
