@@ -7,7 +7,7 @@ const int TILT_PIN = 15;
 
 const int SERVO_MIN_US = 500;
 const int SERVO_MAX_US = 2400;
-const int SERVO_FREQUENCY_HZ = 100;
+const int SERVO_FREQUENCY_HZ = 50;
 
 Servo panServo;
 Servo tiltServo;

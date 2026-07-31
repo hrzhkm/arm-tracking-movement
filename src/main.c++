@@ -7,7 +7,7 @@ const int TILT_PIN = 15;
 
 const int SERVO_MIN_US = 500;
 const int SERVO_MAX_US = 2400;
-const int SERVO_FREQUENCY_HZ = 100;
+const int SERVO_FREQUENCY_HZ = 50;
 
 const int PAN_MIN_DEG  = 10;
 const int PAN_MAX_DEG  = 170;
@@ -159,11 +159,23 @@ void setRelativeTarget(AxisMotion &axis, float delta) {
 }
 
 void setVelocityTarget(AxisMotion &axis, float velocity) {
-  axis.commandedVelocity = constrain(
+  velocity = constrain(
     velocity,
     -MAX_TRACKING_VELOCITY_DEG_S,
     MAX_TRACKING_VELOCITY_DEG_S
   );
+
+  bool reversing = (
+    velocity > 0.0f && axis.velocity < 0.0f
+  ) || (
+    velocity < 0.0f && axis.velocity > 0.0f
+  );
+
+  if (velocity == 0.0f || reversing) {
+    axis.velocity = 0.0f;
+  }
+
+  axis.commandedVelocity = velocity;
 }
 
 void updateAxis(AxisMotion &axis, float dt) {
