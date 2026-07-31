@@ -19,7 +19,7 @@ const unsigned long VELOCITY_TIMEOUT_MS = 120;
 const unsigned long MOTION_INTERVAL_MS = 1000 / SERVO_FREQUENCY_HZ;
 
 const float MAX_VELOCITY_DEG_S = 60.0f;
-const float MAX_TRACKING_VELOCITY_DEG_S = 30.0f;
+const float MAX_TRACKING_VELOCITY_DEG_S = 60.0f;
 const float MAX_ACCELERATION_DEG_S2 = 180.0f;
 const float POSITION_EPSILON_DEG = 0.01f;
 const float MAX_RELATIVE_STEP_DEG = 3.0f;
